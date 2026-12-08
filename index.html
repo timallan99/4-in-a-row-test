@@ -1,0 +1,2472 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdnjs.cloudflare.com https://*.firebasedatabase.app https://*.firebaseio.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.firebasedatabase.app wss://*.firebasedatabase.app https://*.firebaseio.com wss://*.firebaseio.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebase.googleapis.com https://firebaseinstallations.googleapis.com; frame-src 'self' https://*.firebasedatabase.app https://*.firebaseio.com https://two-device-test.firebaseapp.com; object-src 'none'; base-uri 'self'; form-action 'none';"
+  />
+  <title>Two-Device Connect 4</title>
+
+  <!-- Firebase Configuration (public client identifiers; protected via Auth + DB Rules + Referrer Restrictions) -->
+  <script>
+    const FIREBASE_CONFIG = Object.freeze({
+      apiKey: "AIzaSyBAiiUkgf0uHLxMORCynZPmUcbtS2s97uU",
+      authDomain: "two-device-test.firebaseapp.com",
+      databaseURL: "https://two-device-test-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "two-device-test",
+      storageBucket: "two-device-test.firebasestorage.app",
+      messagingSenderId: "146103840498",
+      appId: "1:146103840498:web:a4a74a5d5b7169ad5aaa6b"
+    });
+  </script>
+
+  <!-- Firebase Compat SDKs (App + Anonymous Auth + Realtime Database) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+
+  <!-- Lightweight QR Code Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #162033;
+      --surface-alt: #1e293b;
+      --border: #475569;
+      --text: #f8fafc;
+      --text-muted: #cbd5e1;
+
+      --btn-host-bg: #1d4ed8;
+      --btn-host-hover: #2563eb;
+      --btn-join-bg: #0f766e;
+      --btn-join-hover: #0d9488;
+      --btn-neutral-bg: #1e293b;
+      --btn-neutral-hover: #334155;
+      --btn-danger-bg: #b91c1c;
+      --btn-danger-hover: #dc2626;
+
+      /* Connect 4 palette */
+      --board-bg: #1e40af;
+      --board-border: #60a5fa;
+      --slot-empty: #0b1120;
+      --slot-ring: #172554;
+
+      --p1-color: #ef4444;
+      --p1-dark: #991b1b;
+      --p1-light: #fca5a5;
+      --p1-banner-bg: #991b1b;
+      --p1-banner-border: #f87171;
+
+      --p2-color: #facc15;
+      --p2-dark: #a16207;
+      --p2-light: #fef08a;
+      --p2-banner-bg: #a16207;
+      --p2-banner-border: #fde047;
+
+      --win-banner-bg: #15803d;
+      --win-banner-border: #4ade80;
+      --wait-banner-bg: #1e293b;
+      --wait-banner-border: #64748b;
+
+      --focus: #facc15;
+      --error-bg: #7f1d1d;
+      --error-border: #f87171;
+      --info-bg: #1e3a8a;
+      --info-border: #60a5fa;
+    }
+
+    [data-theme="light"] {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #e2e8f0;
+      --border: #334155;
+      --text: #0f172a;
+      --text-muted: #334155;
+
+      --btn-host-bg: #1d4ed8;
+      --btn-host-hover: #1e40af;
+      --btn-join-bg: #0f766e;
+      --btn-join-hover: #115e59;
+      --btn-neutral-bg: #ffffff;
+      --btn-neutral-hover: #e2e8f0;
+      --btn-danger-bg: #b91c1c;
+      --btn-danger-hover: #991b1b;
+
+      --board-bg: #1d4ed8;
+      --board-border: #1e3a8a;
+      --slot-empty: #f1f5f9;
+      --slot-ring: #1e3a8a;
+
+      --p1-banner-bg: #b91c1c;
+      --p1-banner-border: #7f1d1d;
+      --p2-banner-bg: #ca8a04;
+      --p2-banner-border: #713f12;
+
+      --win-banner-bg: #166534;
+      --win-banner-border: #14532d;
+      --wait-banner-bg: #e2e8f0;
+      --wait-banner-border: #475569;
+
+      --focus: #d97706;
+      --error-bg: #fee2e2;
+      --error-border: #b91c1c;
+      --info-bg: #dbeafe;
+      --info-border: #1d4ed8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      border-radius: 14px;
+      border: 3px solid var(--border);
+      transition: transform 0.08s ease, background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:focus-visible {
+      outline: 5px solid var(--focus);
+      outline-offset: 3px;
+      z-index: 10;
+    }
+
+    button:disabled {
+      opacity: 0.38;
+      cursor: not-allowed;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+      overflow: hidden;
+    }
+
+    /* ==================== TOP BAR ==================== */
+    .topbar {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--surface);
+      border-bottom: 2px solid var(--border);
+      min-height: 54px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .app-title {
+      font-size: clamp(0.95rem, 2.2vw, 1.2rem);
+      font-weight: 900;
+      margin: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      border: 2px solid var(--border);
+      background: var(--surface-alt);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94a3b8;
+      flex-shrink: 0;
+    }
+
+    .status-dot.online { background: #22c55e; }
+    .status-dot.offline { background: #ef4444; }
+    .status-dot.warn { background: #f59e0b; }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .small-btn {
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: clamp(0.82rem, 1.6vw, 0.92rem);
+      font-weight: 700;
+      background: var(--btn-neutral-bg);
+      color: var(--text);
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      white-space: nowrap;
+    }
+
+    .small-btn:hover:not(:disabled) {
+      background: var(--btn-neutral-hover);
+    }
+
+    .small-btn.danger {
+      background: var(--btn-danger-bg);
+      color: #ffffff;
+      border-color: #f87171;
+    }
+
+    .small-btn.danger:hover:not(:disabled) {
+      background: var(--btn-danger-hover);
+    }
+
+    /* ==================== INLINE MESSAGE BAR ==================== */
+    .message-bar {
+      flex: 0 0 auto;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 14px;
+      font-weight: 700;
+      font-size: clamp(0.9rem, 1.9vw, 1.05rem);
+      border-bottom: 2px solid var(--border);
+    }
+
+    .message-bar.show {
+      display: flex;
+    }
+
+    .message-bar.error {
+      background: var(--error-bg);
+      border-color: var(--error-border);
+    }
+
+    .message-bar.info {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+    }
+
+    .message-dismiss {
+      min-height: 36px;
+      padding: 4px 12px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.25);
+      color: inherit;
+      border: 2px solid currentColor;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+
+    /* ==================== MAIN STAGE ==================== */
+    main {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: clamp(8px, 1.8vmin, 18px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      flex: 1 1 auto;
+      min-height: 0;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* ==================== SCREEN 1: LOBBY ==================== */
+    .lobby-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: clamp(16px, 3vmin, 28px);
+    }
+
+    .lobby-subtitle {
+      text-align: center;
+      font-size: clamp(1.1rem, 2.6vw, 1.5rem);
+      font-weight: 800;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .lobby-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(16px, 3vmin, 28px);
+      width: 100%;
+    }
+
+    .lobby-btn {
+      min-height: 120px;
+      height: clamp(135px, 26dvh, 220px);
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 16px;
+      color: #ffffff;
+      border-width: 4px;
+      border-radius: 18px;
+    }
+
+    .lobby-btn .btn-main-label {
+      font-size: clamp(1.8rem, 4.8vw, 2.8rem);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .lobby-btn .btn-sub-label {
+      font-size: clamp(0.95rem, 2vw, 1.15rem);
+      font-weight: 600;
+      opacity: 0.92;
+    }
+
+    .lobby-btn.host {
+      background: var(--btn-host-bg);
+      border-color: #93c5fd;
+    }
+
+    .lobby-btn.host:hover:not(:disabled) {
+      background: var(--btn-host-hover);
+    }
+
+    .lobby-btn.join {
+      background: var(--btn-join-bg);
+      border-color: #5eead4;
+    }
+
+    .lobby-btn.join:hover:not(:disabled) {
+      background: var(--btn-join-hover);
+    }
+
+    @media (min-width: 720px) and (min-height: 480px) {
+      .lobby-buttons {
+        flex-direction: row;
+      }
+      .lobby-btn {
+        flex: 1 1 0;
+        height: clamp(180px, 38dvh, 280px);
+      }
+    }
+
+    /* ==================== SCREEN 2: HOST WAITING ==================== */
+    .host-layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: clamp(10px, 2dvh, 20px);
+    }
+
+    .host-content {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(12px, 2.5vmin, 28px);
+    }
+
+    .code-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      background: var(--surface);
+      border: 3px solid var(--border);
+      border-radius: 20px;
+      padding: clamp(12px, 2.5vmin, 24px) clamp(20px, 4vw, 40px);
+    }
+
+    .code-label {
+      font-size: clamp(1rem, 2.2vw, 1.3rem);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .room-code-big {
+      font-size: clamp(2.5rem, 9vmin, 5.2rem);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      padding-left: 0.12em;
+      line-height: 1.08;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .waiting-note {
+      margin-top: 8px;
+      font-size: clamp(0.95rem, 2vw, 1.2rem);
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .qr-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qr-box {
+      background: #ffffff;
+      padding: 12px;
+      border-radius: 16px;
+      border: 3px solid var(--border);
+      width: clamp(148px, 30vmin, 236px);
+      height: clamp(148px, 30vmin, 236px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img,
+    .qr-box canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .qr-caption {
+      font-size: clamp(0.9rem, 1.8vw, 1.05rem);
+      font-weight: 700;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .corner-footer {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+    }
+
+    .back-btn {
+      min-height: 54px;
+      padding: 10px 22px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      background: var(--btn-neutral-bg);
+      color: var(--text);
+    }
+
+    .back-btn:hover:not(:disabled) {
+      background: var(--btn-neutral-hover);
+    }
+
+    @media (min-width: 720px) and (orientation: landscape) {
+      .host-content {
+        flex-direction: row;
+        justify-content: space-evenly;
+      }
+    }
+
+    /* ==================== SCREEN 3: JOIN KEYPAD ==================== */
+    .join-layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: clamp(10px, 2dvh, 18px);
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    .join-header {
+      flex: 0 0 auto;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .join-title {
+      margin: 0;
+      font-size: clamp(1.15rem, 2.8vw, 1.6rem);
+      font-weight: 800;
+    }
+
+    .digit-display {
+      flex: 0 0 auto;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: clamp(6px, 1.5vw, 12px);
+    }
+
+    .digit-slot {
+      height: clamp(54px, 10dvh, 84px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      font-size: clamp(1.6rem, 5vmin, 2.8rem);
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .digit-slot.filled {
+      border-color: #38bdf8;
+    }
+
+    .keypad {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(4, 1fr);
+      gap: clamp(8px, 1.8vmin, 14px);
+    }
+
+    .key-btn {
+      width: 100%;
+      height: 100%;
+      min-height: 54px;
+      font-size: clamp(1.5rem, 4.5vmin, 2.4rem);
+      font-weight: 900;
+      background: var(--btn-neutral-bg);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+    }
+
+    .key-btn:hover:not(:disabled) {
+      background: var(--btn-neutral-hover);
+    }
+
+    .key-btn.delete {
+      font-size: clamp(1.05rem, 3vmin, 1.5rem);
+      background: var(--btn-danger-bg);
+      color: #ffffff;
+      border-color: #f87171;
+    }
+
+    .key-btn.delete:hover:not(:disabled) {
+      background: var(--btn-danger-hover);
+    }
+
+    .key-btn.submit {
+      font-size: clamp(1.1rem, 3vmin, 1.6rem);
+      background: var(--btn-join-bg);
+      color: #ffffff;
+      border-color: #5eead4;
+    }
+
+    .key-btn.submit:hover:not(:disabled) {
+      background: var(--btn-join-hover);
+    }
+
+    /* ==================== SCREEN 4: CONNECT 4 GAME ==================== */
+    .game-layout {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(8px, 1.5dvh, 14px);
+      overflow: hidden;
+    }
+
+    .turn-banner {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: clamp(8px, 1.4dvh, 14px) clamp(14px, 2.5vw, 22px);
+      border-radius: 18px;
+      border: 4px solid var(--wait-banner-border);
+      background: var(--wait-banner-bg);
+      min-height: clamp(58px, 9dvh, 84px);
+      transition: background-color 0.18s ease, border-color 0.18s ease;
+    }
+
+    .turn-banner-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .turn-disc-badge {
+      width: clamp(32px, 5vmin, 46px);
+      height: clamp(32px, 5vmin, 46px);
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 3px solid rgba(255, 255, 255, 0.75);
+      box-shadow: inset 0 3px 6px rgba(255, 255, 255, 0.35), inset 0 -4px 6px rgba(0, 0, 0, 0.35);
+    }
+
+    .turn-disc-badge.p1 {
+      background: var(--p1-color);
+    }
+
+    .turn-disc-badge.p2 {
+      background: var(--p2-color);
+      border-color: rgba(15, 23, 42, 0.5);
+    }
+
+    .turn-disc-badge.draw {
+      background: linear-gradient(135deg, var(--p1-color) 50%, var(--p2-color) 50%);
+    }
+
+    .turn-text-wrap {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .turn-banner-main {
+      font-size: clamp(1.15rem, 3.2vw, 2.05rem);
+      font-weight: 950;
+      line-height: 1.1;
+      letter-spacing: 0.02em;
+    }
+
+    .turn-banner-sub {
+      font-size: clamp(0.82rem, 1.7vw, 1.02rem);
+      font-weight: 700;
+      opacity: 0.92;
+      margin-top: 2px;
+    }
+
+    .turn-banner.active-p1 {
+      background: var(--p1-banner-bg);
+      border-color: var(--p1-banner-border);
+      color: #ffffff;
+    }
+
+    .turn-banner.active-p2 {
+      background: var(--p2-banner-bg);
+      border-color: var(--p2-banner-border);
+      color: #ffffff;
+    }
+
+    .turn-banner.win-state {
+      background: var(--win-banner-bg);
+      border-color: var(--win-banner-border);
+      color: #ffffff;
+    }
+
+    .play-again-btn {
+      flex: 0 0 auto;
+      min-height: 52px;
+      padding: 10px clamp(16px, 3vw, 28px);
+      font-size: clamp(1rem, 2.2vw, 1.35rem);
+      font-weight: 900;
+      background: #ffffff;
+      color: #0f172a;
+      border: 3px solid #0f172a;
+      border-radius: 14px;
+      white-space: nowrap;
+    }
+
+    .play-again-btn:hover:not(:disabled) {
+      background: #fef08a;
+    }
+
+    /* Board Stage (auto-sized via ResizeObserver so nothing ever scrolls) */
+    .board-stage {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .board-unit {
+      --cell: 68px;
+      --gap: 8px;
+      --pad: 12px;
+      --drop-h: 56px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .col-controls {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell));
+      gap: var(--gap);
+      padding: 0 var(--pad);
+    }
+
+    .col-btn {
+      width: var(--cell);
+      height: var(--drop-h);
+      min-height: 44px;
+      padding: 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      background: var(--surface);
+      color: var(--text);
+      border: 3px solid var(--border);
+      border-radius: 14px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .col-btn .col-num {
+      font-size: clamp(0.95rem, calc(var(--cell) * 0.28), 1.35rem);
+    }
+
+    .col-btn .col-arrow {
+      font-size: clamp(0.85rem, calc(var(--cell) * 0.25), 1.2rem);
+      opacity: 0.88;
+    }
+
+    .col-btn.can-drop-p1:hover:not(:disabled),
+    .col-btn.can-drop-p1:focus-visible:not(:disabled),
+    .col-btn.can-drop-p1.is-hovered:not(:disabled) {
+      background: var(--p1-color);
+      border-color: var(--p1-light);
+      color: #ffffff;
+      transform: translateY(2px);
+    }
+
+    .col-btn.can-drop-p2:hover:not(:disabled),
+    .col-btn.can-drop-p2:focus-visible:not(:disabled),
+    .col-btn.can-drop-p2.is-hovered:not(:disabled) {
+      background: var(--p2-color);
+      border-color: var(--p2-dark);
+      color: #0f172a;
+      transform: translateY(2px);
+    }
+
+    .c4-board {
+      display: grid;
+      grid-template-columns: repeat(7, var(--cell));
+      grid-template-rows: repeat(6, var(--cell));
+      gap: var(--gap);
+      padding: var(--pad);
+      background: var(--board-bg);
+      border: 4px solid var(--board-border);
+      border-radius: 22px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38), inset 0 2px 0 rgba(255, 255, 255, 0.2);
+      position: relative;
+    }
+
+    .c4-cell {
+      width: var(--cell);
+      height: var(--cell);
+      border-radius: 50%;
+      background: var(--slot-empty);
+      box-shadow: inset 0 4px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px var(--slot-ring);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+    }
+
+    .c4-board.my-turn .c4-cell.col-open {
+      cursor: pointer;
+    }
+
+    .c4-cell.preview-p1::before,
+    .c4-cell.preview-p2::before {
+      content: "";
+      position: absolute;
+      inset: 8%;
+      border-radius: 50%;
+      border: 4px dashed rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
+
+    .c4-cell.preview-p1::before {
+      background: rgba(239, 68, 68, 0.38);
+      border-color: var(--p1-light);
+    }
+
+    .c4-cell.preview-p2::before {
+      background: rgba(250, 204, 21, 0.38);
+      border-color: var(--p2-color);
+    }
+
+    .disc {
+      width: 92%;
+      height: 92%;
+      border-radius: 50%;
+      position: relative;
+      pointer-events: none;
+    }
+
+    .disc.p1 {
+      background: radial-gradient(circle at 32% 30%, #f87171 0%, var(--p1-color) 48%, var(--p1-dark) 100%);
+      box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.38), inset 0 -4px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .disc.p1::after {
+      content: "";
+      position: absolute;
+      inset: 19%;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.35);
+    }
+
+    .disc.p2 {
+      background: radial-gradient(circle at 32% 30%, #fef08a 0%, var(--p2-color) 52%, var(--p2-dark) 100%);
+      box-shadow: inset 0 3px 5px rgba(255, 255, 255, 0.6), inset 0 -4px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    .disc.p2::after {
+      content: "";
+      position: absolute;
+      inset: 28%;
+      border-radius: 50%;
+      background: rgba(161, 98, 7, 0.25);
+      border: 3px solid rgba(113, 63, 18, 0.42);
+    }
+
+    .c4-cell.last-move .disc {
+      outline: 3px solid #ffffff;
+      outline-offset: -5px;
+    }
+
+    .c4-cell.win-cell {
+      box-shadow: 0 0 0 4px #ffffff, 0 0 18px 4px #4ade80;
+      z-index: 2;
+    }
+
+    .c4-cell.win-cell .disc {
+      animation: winPulse 0.85s ease-in-out infinite alternate;
+    }
+
+    @keyframes winPulse {
+      from {
+        transform: scale(0.95);
+        filter: brightness(1);
+      }
+      to {
+        transform: scale(1.06);
+        filter: brightness(1.22);
+      }
+    }
+
+    .disc.dropping {
+      animation: discDrop var(--drop-dur, 280ms) cubic-bezier(0.22, 0.86, 0.38, 1) forwards;
+    }
+
+    @keyframes discDrop {
+      0% {
+        transform: translateY(var(--drop-start, -240px));
+      }
+      84% {
+        transform: translateY(0);
+      }
+      92% {
+        transform: translateY(-7px);
+      }
+      100% {
+        transform: translateY(0);
+      }
+    }
+
+    .game-meta {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding: 4px 4px 0;
+      font-size: clamp(0.85rem, 1.8vw, 1.02rem);
+      font-weight: 800;
+      color: var(--text-muted);
+    }
+
+    .score-strip {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .score-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      color: var(--text);
+    }
+
+    .mini-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    .mini-dot.p1 { background: var(--p1-color); }
+    .mini-dot.p2 { background: var(--p2-color); border: 1px solid #854d0e; }
+
+    @media (max-width: 520px) {
+      .app-title {
+        display: none;
+      }
+      .turn-banner {
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+      .play-again-btn {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="app-title">Connect 4</h1>
+        <div class="status-pill" id="conn-pill" aria-live="polite">
+          <span class="status-dot" id="conn-dot" aria-hidden="true"></span>
+          <span id="conn-text">Starting...</span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="small-btn" id="sound-btn" aria-label="Toggle sound effects">
+          Sound: On
+        </button>
+        <button type="button" class="small-btn" id="theme-btn" aria-label="Switch light or dark mode">
+          Light Mode
+        </button>
+        <button type="button" class="small-btn danger" id="leave-btn" hidden>
+          Leave Room
+        </button>
+      </div>
+    </header>
+
+    <!-- Non-blocking Inline Banner -->
+    <div class="message-bar" id="message-bar" role="alert" aria-live="assertive">
+      <span id="message-text"></span>
+      <button type="button" class="message-dismiss" id="message-dismiss" aria-label="Dismiss message">OK</button>
+    </div>
+
+    <main>
+      <!-- SCREEN 1: LOBBY -->
+      <section class="screen active" id="screen-lobby" aria-label="Game Lobby">
+        <div class="lobby-wrap">
+          <p class="lobby-subtitle">Two-Device Connect 4 &mdash; Choose how this device will connect</p>
+          <div class="lobby-buttons">
+            <button type="button" class="lobby-btn host" id="btn-host" disabled>
+              <span class="btn-main-label">Host Game</span>
+              <span class="btn-sub-label">Player 1 (Red) &middot; Creates room code &amp; QR</span>
+            </button>
+            <button type="button" class="lobby-btn join" id="btn-join" disabled>
+              <span class="btn-main-label">Join Game</span>
+              <span class="btn-sub-label" id="join-sub-label">Player 2 (Yellow) &middot; Enter 6-digit code</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 2: HOST WAITING -->
+      <section class="screen" id="screen-host" aria-label="Host Waiting Screen">
+        <div class="host-layout">
+          <div class="host-content">
+            <div class="code-panel">
+              <div class="code-label">Room Code</div>
+              <div class="room-code-big" id="host-room-code" aria-live="polite">--- ---</div>
+              <div class="waiting-note" id="host-waiting-note">Waiting for Player 2 to join...</div>
+            </div>
+
+            <div class="qr-panel">
+              <div class="qr-box" id="qr-container" aria-label="QR code to join room"></div>
+              <div class="qr-caption" id="qr-caption">Scan with tablet camera to join</div>
+            </div>
+          </div>
+
+          <div class="corner-footer">
+            <button type="button" class="back-btn" id="btn-host-cancel">&larr; Back to Lobby</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 3: JOIN KEYPAD -->
+      <section class="screen" id="screen-join" aria-label="Join Room Keypad">
+        <div class="join-layout">
+          <div class="join-header">
+            <h2 class="join-title" id="join-title">Enter 6-Digit Room Code</h2>
+            <button type="button" class="back-btn" id="btn-join-back">&larr; Back</button>
+          </div>
+
+          <!-- Visual digit readout (not an <input>, so no OS keyboard appears) -->
+          <div class="digit-display" id="digit-display" role="status" aria-live="polite" aria-label="Entered room code"></div>
+
+          <div class="keypad" id="keypad" role="group" aria-label="Numeric keypad">
+            <button type="button" class="key-btn" data-digit="1">1</button>
+            <button type="button" class="key-btn" data-digit="2">2</button>
+            <button type="button" class="key-btn" data-digit="3">3</button>
+            <button type="button" class="key-btn" data-digit="4">4</button>
+            <button type="button" class="key-btn" data-digit="5">5</button>
+            <button type="button" class="key-btn" data-digit="6">6</button>
+            <button type="button" class="key-btn" data-digit="7">7</button>
+            <button type="button" class="key-btn" data-digit="8">8</button>
+            <button type="button" class="key-btn" data-digit="9">9</button>
+            <button type="button" class="key-btn delete" id="key-delete" aria-label="Delete last digit">Delete</button>
+            <button type="button" class="key-btn" data-digit="0">0</button>
+            <button type="button" class="key-btn submit" id="key-join" disabled>Join</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- SCREEN 4: CONNECT 4 GAME -->
+      <section class="screen" id="screen-game" aria-label="Connect 4 Game">
+        <div class="game-layout">
+          <div class="turn-banner" id="turn-banner" role="status" aria-live="assertive">
+            <div class="turn-banner-content">
+              <div class="turn-disc-badge p1" id="turn-disc-badge" aria-hidden="true"></div>
+              <div class="turn-text-wrap">
+                <div class="turn-banner-main" id="turn-banner-main">WAIT FOR PARTNER</div>
+                <div class="turn-banner-sub" id="turn-banner-sub">Syncing game...</div>
+              </div>
+            </div>
+            <button type="button" class="play-again-btn" id="btn-play-again" hidden>
+              Play Again
+            </button>
+          </div>
+
+          <div class="board-stage" id="board-stage">
+            <div class="board-unit" id="board-unit">
+              <!-- 7 Column Drop Buttons (the only board controls in Tab order) -->
+              <div class="col-controls" id="col-controls" role="group" aria-label="Choose a column to drop your disc"></div>
+              <!-- 7 x 6 Visual Board Grid -->
+              <div class="c4-board" id="c4-board" aria-label="Connect 4 board"></div>
+            </div>
+          </div>
+
+          <div class="game-meta">
+            <span id="meta-room">Room: ------</span>
+            <div class="score-strip" aria-label="Match Score">
+              <span class="score-chip"><span class="mini-dot p1" aria-hidden="true"></span>Red: <strong id="score-p1">0</strong></span>
+              <span class="score-chip"><span class="mini-dot p2" aria-hidden="true"></span>Yellow: <strong id="score-p2">0</strong></span>
+            </div>
+            <span id="meta-role">You: Player -</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ==================== CONSTANTS ==================== */
+      const ROWS = 6;
+      const COLS = 7;
+      const CODE_LENGTH = 6; // Keep in sync with Firebase rules regex ^[0-9]{6}$
+      const CODE_REGEX = new RegExp("^\\d{" + CODE_LENGTH + "}$");
+      const EMPTY_BOARD = "0".repeat(ROWS * COLS);
+
+      /* ==================== STATE ==================== */
+      let db = null;
+      let auth = null;
+      let currentUid = null;
+      let firebaseReady = false;
+      let activeScreen = "lobby";
+      let enteredCode = "";
+      let activeRoomCode = null;
+      let activePlayerRole = null; // 1 = Host (Red), 2 = Guest (Yellow)
+      let currentRoomRef = null;
+      let latestRoomData = null;
+      let lastRenderedMoveCount = -1;
+      let lastRenderedWinner = 0;
+      let hoveredCol = null;
+      let leaveConfirmTimer = null;
+      let joinCooldownUntil = 0;
+      let failedJoinAttempts = 0;
+      let isBusy = false;
+      let isDropping = false;
+      let soundEnabled = true;
+
+      /* ==================== ELEMENTS ==================== */
+      const screens = {
+        lobby: document.getElementById("screen-lobby"),
+        host: document.getElementById("screen-host"),
+        join: document.getElementById("screen-join"),
+        game: document.getElementById("screen-game")
+      };
+
+      const connDot = document.getElementById("conn-dot");
+      const connText = document.getElementById("conn-text");
+      const soundBtn = document.getElementById("sound-btn");
+      const themeBtn = document.getElementById("theme-btn");
+      const leaveBtn = document.getElementById("leave-btn");
+
+      const messageBar = document.getElementById("message-bar");
+      const messageText = document.getElementById("message-text");
+      const messageDismiss = document.getElementById("message-dismiss");
+
+      const btnHost = document.getElementById("btn-host");
+      const btnJoin = document.getElementById("btn-join");
+      const joinSubLabel = document.getElementById("join-sub-label");
+      const joinTitle = document.getElementById("join-title");
+
+      const hostRoomCodeEl = document.getElementById("host-room-code");
+      const hostWaitingNote = document.getElementById("host-waiting-note");
+      const qrContainer = document.getElementById("qr-container");
+      const qrCaption = document.getElementById("qr-caption");
+      const btnHostCancel = document.getElementById("btn-host-cancel");
+
+      const btnJoinBack = document.getElementById("btn-join-back");
+      const digitDisplayEl = document.getElementById("digit-display");
+      const keypad = document.getElementById("keypad");
+      const keyDelete = document.getElementById("key-delete");
+      const keyJoin = document.getElementById("key-join");
+
+      const turnBanner = document.getElementById("turn-banner");
+      const turnDiscBadge = document.getElementById("turn-disc-badge");
+      const turnBannerMain = document.getElementById("turn-banner-main");
+      const turnBannerSub = document.getElementById("turn-banner-sub");
+      const btnPlayAgain = document.getElementById("btn-play-again");
+
+      const boardStage = document.getElementById("board-stage");
+      const boardUnit = document.getElementById("board-unit");
+      const colControlsEl = document.getElementById("col-controls");
+      const boardEl = document.getElementById("c4-board");
+
+      const metaRoom = document.getElementById("meta-room");
+      const metaRole = document.getElementById("meta-role");
+      const scoreP1El = document.getElementById("score-p1");
+      const scoreP2El = document.getElementById("score-p2");
+
+      const colButtons = [];
+      const cellEls = [];
+      const digitSlots = [];
+
+      /* ==================== HELPERS ==================== */
+      function formatRoomCode(code) {
+        const clean = String(code || "");
+        if (clean.length === 6) {
+          return clean.slice(0, 3) + " " + clean.slice(3);
+        }
+        return clean;
+      }
+
+      function generateRoomCode() {
+        const min = Math.pow(10, CODE_LENGTH - 1);
+        const range = 9 * min;
+        if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+          const maxValid = Math.floor(0x100000000 / range) * range;
+          const buf = new Uint32Array(1);
+          let val;
+          do {
+            window.crypto.getRandomValues(buf);
+            val = buf[0];
+          } while (val >= maxValid);
+          return String(min + (val % range));
+        }
+        return String(min + Math.floor(Math.random() * range));
+      }
+
+      function buildDigitSlots() {
+        digitDisplayEl.replaceChildren();
+        digitSlots.length = 0;
+        digitDisplayEl.style.gridTemplateColumns = "repeat(" + CODE_LENGTH + ", 1fr)";
+        joinSubLabel.textContent = "Player 2 (Yellow) \u00b7 Enter " + CODE_LENGTH + "-digit code";
+        joinTitle.textContent = "Enter " + CODE_LENGTH + "-Digit Room Code";
+
+        for (let i = 0; i < CODE_LENGTH; i++) {
+          const slot = document.createElement("div");
+          slot.className = "digit-slot";
+          slot.dataset.slot = String(i);
+          slot.textContent = "\u2013";
+          digitDisplayEl.appendChild(slot);
+          digitSlots.push(slot);
+        }
+      }
+
+      /* ==================== THEME & SOUND PREFS ==================== */
+      function applyTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        themeBtn.textContent = theme === "dark" ? "Light Mode" : "Dark Mode";
+        try {
+          localStorage.setItem("c4Theme", theme);
+        } catch (_) {}
+      }
+
+      function applySoundPref(enabled) {
+        soundEnabled = Boolean(enabled);
+        soundBtn.textContent = soundEnabled ? "Sound: On" : "Sound: Off";
+        try {
+          localStorage.setItem("c4Sound", soundEnabled ? "on" : "off");
+        } catch (_) {}
+      }
+
+      try {
+        const savedTheme = localStorage.getItem("c4Theme");
+        if (savedTheme === "light" || savedTheme === "dark") applyTheme(savedTheme);
+        const savedSound = localStorage.getItem("c4Sound");
+        if (savedSound === "off") applySoundPref(false);
+      } catch (_) {}
+
+      themeBtn.addEventListener("click", () => {
+        const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+        applyTheme(next);
+      });
+
+      soundBtn.addEventListener("click", () => {
+        applySoundPref(!soundEnabled);
+      });
+
+      /* ==================== SYNTHESIZED WEB AUDIO ==================== */
+      let audioCtx = null;
+      function getAudioContext() {
+        if (!soundEnabled) return null;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          return audioCtx;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      function playDropSound(isMine) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(isMine ? 340 : 280, now);
+        osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
+
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      }
+
+      function playWinSound(didIWin) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const notes = didIWin ? [523.25, 659.25, 783.99, 1046.5] : [440, 392, 349.23];
+
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          const start = now + idx * 0.11;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.11, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.24);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.26);
+        });
+      }
+
+      function playDrawSound() {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [392, 392].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          const start = now + idx * 0.15;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.09, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.18);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.2);
+        });
+      }
+
+      /* ==================== BUILD BOARD DOM (NO innerHTML) ==================== */
+      function buildBoardDOM() {
+        colControlsEl.replaceChildren();
+        boardEl.replaceChildren();
+        colButtons.length = 0;
+        cellEls.length = 0;
+
+        for (let c = 0; c < COLS; c++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "col-btn";
+          btn.dataset.col = String(c);
+          btn.setAttribute("aria-label", "Drop disc in column " + (c + 1));
+
+          const numSpan = document.createElement("span");
+          numSpan.className = "col-num";
+          numSpan.textContent = String(c + 1);
+
+          const arrowSpan = document.createElement("span");
+          arrowSpan.className = "col-arrow";
+          arrowSpan.setAttribute("aria-hidden", "true");
+          arrowSpan.textContent = "\u25BC";
+
+          btn.appendChild(numSpan);
+          btn.appendChild(arrowSpan);
+
+          btn.addEventListener("click", () => attemptDrop(c));
+          btn.addEventListener("mouseenter", () => setHoveredCol(c));
+          btn.addEventListener("mouseleave", () => clearHoveredCol(c));
+          btn.addEventListener("focus", () => setHoveredCol(c));
+          btn.addEventListener("blur", () => clearHoveredCol(c));
+
+          colControlsEl.appendChild(btn);
+          colButtons.push(btn);
+        }
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            const cell = document.createElement("div");
+            cell.className = "c4-cell";
+            cell.dataset.row = String(r);
+            cell.dataset.col = String(c);
+            cell.setAttribute("aria-hidden", "true");
+
+            cell.addEventListener("click", () => attemptDrop(c));
+            cell.addEventListener("mouseenter", () => setHoveredCol(c));
+            cell.addEventListener("mouseleave", () => clearHoveredCol(c));
+
+            boardEl.appendChild(cell);
+            cellEls.push(cell);
+          }
+        }
+      }
+
+      /* ==================== RESPONSIVE AUTO-FIT (100DVH NO SCROLL) ==================== */
+      function fitBoardToStage() {
+        const w = boardStage.clientWidth;
+        const h = boardStage.clientHeight;
+        if (w < 40 || h < 40) return;
+
+        let cell = Math.floor(Math.min((w - 16) / 8.15, (h - 20) / 8.0));
+        cell = Math.max(28, Math.min(cell, 108));
+
+        let gap = Math.max(4, Math.min(Math.round(cell * 0.12), 11));
+        let pad = Math.max(7, Math.min(Math.round(cell * 0.18), 16));
+        let dropH = Math.max(44, Math.min(Math.round(cell * 0.82), 68));
+
+        let totalH = dropH + 8 + ROWS * cell + (ROWS - 1) * gap + 2 * pad + 8;
+        while (totalH > h && cell > 24) {
+          cell -= 1;
+          gap = Math.max(4, Math.min(Math.round(cell * 0.12), 11));
+          pad = Math.max(6, Math.min(Math.round(cell * 0.18), 16));
+          dropH = Math.max(42, Math.min(Math.round(cell * 0.8), 68));
+          totalH = dropH + 8 + ROWS * cell + (ROWS - 1) * gap + 2 * pad + 8;
+        }
+
+        let totalW = COLS * cell + (COLS - 1) * gap + 2 * pad + 8;
+        while (totalW > w && cell > 24) {
+          cell -= 1;
+          gap = Math.max(4, Math.min(Math.round(cell * 0.12), 11));
+          pad = Math.max(6, Math.min(Math.round(cell * 0.18), 16));
+          totalW = COLS * cell + (COLS - 1) * gap + 2 * pad + 8;
+        }
+
+        boardUnit.style.setProperty("--cell", cell + "px");
+        boardUnit.style.setProperty("--gap", gap + "px");
+        boardUnit.style.setProperty("--pad", pad + "px");
+        boardUnit.style.setProperty("--drop-h", dropH + "px");
+      }
+
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => fitBoardToStage());
+        ro.observe(boardStage);
+      }
+      window.addEventListener("resize", fitBoardToStage);
+
+      /* ==================== CONNECT 4 LOGIC & INTEGRITY ==================== */
+      function normalizeBoard(raw) {
+        if (typeof raw === "string" && raw.length === ROWS * COLS && /^[012]+$/.test(raw)) {
+          return raw;
+        }
+        return EMPTY_BOARD;
+      }
+
+      function hasFloatingDisc(boardStr) {
+        for (let c = 0; c < COLS; c++) {
+          let seenEmpty = false;
+          for (let r = ROWS - 1; r >= 0; r--) {
+            const v = boardStr[r * COLS + c];
+            if (v === "0") {
+              seenEmpty = true;
+            } else if (seenEmpty) {
+              return true;
+            }
+          }
+        }
+        return false;
+      }
+
+      function getLowestEmptyRow(boardStr, col) {
+        for (let r = ROWS - 1; r >= 0; r--) {
+          if (boardStr[r * COLS + col] === "0") {
+            return r;
+          }
+        }
+        return -1;
+      }
+
+      function findWinningCells(boardStr, playerNum) {
+        const p = String(playerNum);
+        const dirs = [
+          [0, 1],
+          [1, 0],
+          [1, 1],
+          [1, -1]
+        ];
+        const winSet = new Set();
+
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (boardStr[r * COLS + c] !== p) continue;
+
+            for (const [dr, dc] of dirs) {
+              const line = [r * COLS + c];
+              let nr = r + dr;
+              let nc = c + dc;
+              while (
+                nr >= 0 &&
+                nr < ROWS &&
+                nc >= 0 &&
+                nc < COLS &&
+                boardStr[nr * COLS + nc] === p
+              ) {
+                line.push(nr * COLS + nc);
+                nr += dr;
+                nc += dc;
+              }
+              if (line.length >= 4) {
+                line.forEach((idx) => winSet.add(idx));
+              }
+            }
+          }
+        }
+        return Array.from(winSet);
+      }
+
+      function parseWinCells(val) {
+        const rawList = Array.isArray(val)
+          ? val
+          : typeof val === "string" && val.length > 0
+            ? val.split(",")
+            : [];
+        return rawList
+          .map(Number)
+          .filter((n) => Number.isInteger(n) && n >= 0 && n < ROWS * COLS);
+      }
+
+      function safeScore(val) {
+        const n = Number(val);
+        return Number.isInteger(n) && n >= 0 && n <= 9999 ? n : 0;
+      }
+
+      /* ==================== HOVER / FOCUS PREVIEW ==================== */
+      function setHoveredCol(col) {
+        hoveredCol = col;
+        renderPreview();
+      }
+
+      function clearHoveredCol(col) {
+        if (hoveredCol === col) {
+          hoveredCol = null;
+          renderPreview();
+        }
+      }
+
+      function renderPreview() {
+        cellEls.forEach((el) => {
+          el.classList.remove("preview-p1", "preview-p2");
+        });
+        colButtons.forEach((btn) => btn.classList.remove("is-hovered"));
+
+        if (hoveredCol === null || !latestRoomData || !activePlayerRole) return;
+        const winner = Number(latestRoomData.winner) || 0;
+        const turn = Number(latestRoomData.turn) === 2 ? 2 : 1;
+        if (winner !== 0 || turn !== activePlayerRole) return;
+
+        const boardStr = normalizeBoard(latestRoomData.board);
+        const targetRow = getLowestEmptyRow(boardStr, hoveredCol);
+        if (targetRow < 0) return;
+
+        colButtons[hoveredCol].classList.add("is-hovered");
+        const targetIdx = targetRow * COLS + hoveredCol;
+        cellEls[targetIdx].classList.add(activePlayerRole === 1 ? "preview-p1" : "preview-p2");
+      }
+
+      /* ==================== MESSAGES & SCREENS ==================== */
+      function showMessage(text, type = "info") {
+        messageText.textContent = text;
+        messageBar.className = "message-bar show " + type;
+      }
+
+      function clearMessage() {
+        messageBar.className = "message-bar";
+        messageText.textContent = "";
+      }
+
+      messageDismiss.addEventListener("click", clearMessage);
+
+      function setConnectionStatus(state, label) {
+        connDot.className = "status-dot " + state;
+        connText.textContent = label;
+      }
+
+      function showScreen(name) {
+        activeScreen = name;
+        Object.entries(screens).forEach(([key, el]) => {
+          el.classList.toggle("active", key === name);
+        });
+        leaveBtn.hidden = name !== "game";
+        resetLeaveButton();
+
+        requestAnimationFrame(() => {
+          if (name === "lobby") {
+            btnHost.focus({ preventScroll: true });
+          } else if (name === "host") {
+            btnHostCancel.focus({ preventScroll: true });
+          } else if (name === "join") {
+            const firstKey = keypad.querySelector('[data-digit="1"]');
+            if (firstKey) firstKey.focus({ preventScroll: true });
+          } else if (name === "game") {
+            fitBoardToStage();
+            focusFirstAvailableColumn();
+          }
+        });
+      }
+
+      function focusFirstAvailableColumn() {
+        if (!latestRoomData) return;
+        if ((Number(latestRoomData.winner) || 0) !== 0) {
+          btnPlayAgain.focus({ preventScroll: true });
+          return;
+        }
+        const firstEnabled = colButtons.find((b) => !b.disabled);
+        if (firstEnabled) firstEnabled.focus({ preventScroll: true });
+      }
+
+      /* ==================== SESSION STORAGE & URL ==================== */
+      function saveSession(roomCode, playerRole) {
+        activeRoomCode = String(roomCode);
+        activePlayerRole = Number(playerRole);
+        try {
+          sessionStorage.setItem("roomCode", activeRoomCode);
+          sessionStorage.setItem("playerRole", String(activePlayerRole));
+        } catch (_) {}
+      }
+
+      function clearSession() {
+        activeRoomCode = null;
+        activePlayerRole = null;
+        latestRoomData = null;
+        lastRenderedMoveCount = -1;
+        lastRenderedWinner = 0;
+        hoveredCol = null;
+        try {
+          sessionStorage.removeItem("roomCode");
+          sessionStorage.removeItem("playerRole");
+        } catch (_) {}
+      }
+
+      function detachRoomListener() {
+        if (currentRoomRef) {
+          currentRoomRef.off();
+          currentRoomRef = null;
+        }
+      }
+
+      function readRoomCodeFromUrl() {
+        try {
+          const hash = window.location.hash || "";
+          if (hash.length > 1) {
+            const hashParams = new URLSearchParams(hash.slice(1));
+            const fromHash = hashParams.get("room");
+            if (fromHash && CODE_REGEX.test(fromHash)) return fromHash;
+          }
+          const searchParams = new URLSearchParams(window.location.search);
+          const fromQuery = searchParams.get("room");
+          if (fromQuery && CODE_REGEX.test(fromQuery)) return fromQuery;
+        } catch (_) {}
+        return null;
+      }
+
+      function stripRoomFromUrl() {
+        try {
+          const url = new URL(window.location.href);
+          let changed = false;
+          if (url.searchParams.has("room")) {
+            url.searchParams.delete("room");
+            changed = true;
+          }
+          if (url.hash && url.hash.includes("room=")) {
+            url.hash = "";
+            changed = true;
+          }
+          if (changed) {
+            window.history.replaceState({}, "", url.toString());
+          }
+        } catch (_) {}
+      }
+
+      /* ==================== FIREBASE INIT + ANONYMOUS AUTH ==================== */
+      function isConfigPlaceholder() {
+        if (typeof FIREBASE_CONFIG !== "object" || !FIREBASE_CONFIG) return true;
+        const apiKey = String(FIREBASE_CONFIG.apiKey || "");
+        const dbUrl = String(FIREBASE_CONFIG.databaseURL || "");
+        return !apiKey || !dbUrl || apiKey.includes("PASTE_") || dbUrl.includes("PASTE_");
+      }
+
+      async function ensureAnonymousSession() {
+        await auth.setPersistence(firebase.auth.Auth.Persistence.SESSION);
+        return new Promise((resolve, reject) => {
+          const unsubscribe = auth.onAuthStateChanged(
+            async (user) => {
+              unsubscribe();
+              if (user) {
+                resolve(user);
+                return;
+              }
+              try {
+                const cred = await auth.signInAnonymously();
+                resolve(cred.user);
+              } catch (err) {
+                reject(err);
+              }
+            },
+            (err) => {
+              unsubscribe();
+              reject(err);
+            }
+          );
+        });
+      }
+
+      async function initFirebase() {
+        if (isConfigPlaceholder()) {
+          setConnectionStatus("warn", "Config Needed");
+          showMessage("Paste your Firebase config keys at the top of index.html.", "error");
+          return false;
+        }
+
+        if (typeof firebase === "undefined" || typeof firebase.auth !== "function") {
+          setConnectionStatus("offline", "SDK Blocked");
+          showMessage("Could not load Firebase scripts. Check internet access or network firewall.", "error");
+          return false;
+        }
+
+        try {
+          setConnectionStatus("warn", "Signing in...");
+          if (!firebase.apps.length) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+          }
+          auth = firebase.auth();
+          db = firebase.database();
+
+          const user = await ensureAnonymousSession();
+          currentUid = user.uid;
+          firebaseReady = true;
+          btnHost.disabled = false;
+          btnJoin.disabled = false;
+
+          db.ref(".info/connected").on("value", (snap) => {
+            if (snap.val() === true) {
+              setConnectionStatus("online", "Connected");
+            } else {
+              setConnectionStatus("offline", "Reconnecting...");
+            }
+          });
+
+          document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && db) {
+              try {
+                db.goOnline();
+              } catch (_) {}
+              if (activeRoomCode && activePlayerRole && currentRoomRef) {
+                currentRoomRef.once("value").then((snap) => {
+                  if (snap.exists()) handleRoomUpdate(snap.val());
+                }).catch(() => {});
+              }
+            }
+          });
+
+          return true;
+        } catch (err) {
+          setConnectionStatus("offline", "Auth Error");
+          const hint = err && err.code === "auth/operation-not-allowed"
+            ? "Enable Anonymous sign-in in Firebase Console > Authentication."
+            : "Check your Firebase settings and network connection.";
+          showMessage("Could not start secure session. " + hint, "error");
+          return false;
+        }
+      }
+
+      /* ==================== QR CODE ==================== */
+      function buildJoinUrl(roomCode) {
+        const base = window.location.href.split("?")[0].split("#")[0];
+        return base + "#room=" + encodeURIComponent(roomCode);
+      }
+
+      function renderQrCode(roomCode) {
+        const joinUrl = buildJoinUrl(roomCode);
+        qrContainer.replaceChildren();
+
+        if (typeof QRCode !== "undefined") {
+          new QRCode(qrContainer, {
+            text: joinUrl,
+            width: 256,
+            height: 256,
+            colorDark: "#000000",
+            colorLight: "#ffffff",
+            correctLevel: QRCode.CorrectLevel.M
+          });
+          qrCaption.textContent = "Scan with tablet camera to join room " + formatRoomCode(roomCode);
+        } else {
+          qrContainer.textContent = "QR unavailable offline";
+          qrContainer.style.color = "#0f172a";
+          qrContainer.style.fontWeight = "700";
+          qrContainer.style.textAlign = "center";
+          qrCaption.textContent = "Open Join Game on the tablet and enter " + formatRoomCode(roomCode);
+        }
+      }
+
+      /* ==================== ROOM SUBSCRIPTION & RENDERING ==================== */
+      function subscribeToRoom(roomCode, playerRole) {
+        detachRoomListener();
+        saveSession(roomCode, playerRole);
+        lastRenderedMoveCount = -1;
+        lastRenderedWinner = 0;
+
+        currentRoomRef = db.ref("rooms/" + roomCode);
+        currentRoomRef.on(
+          "value",
+          (snap) => {
+            if (!snap.exists()) {
+              detachRoomListener();
+              clearSession();
+              showScreen("lobby");
+              showMessage("Room " + formatRoomCode(roomCode) + " is no longer active.", "info");
+              return;
+            }
+            handleRoomUpdate(snap.val());
+          },
+          (err) => {
+            detachRoomListener();
+            clearSession();
+            showScreen("lobby");
+            if (err && err.code === "PERMISSION_DENIED") {
+              showMessage("Room session has ended or access is no longer valid.", "info");
+            } else {
+              showMessage("Connection interrupted. Please rejoin or host a new room.", "error");
+            }
+          }
+        );
+      }
+
+      function handleRoomUpdate(data) {
+        if (!data || !activeRoomCode || !activePlayerRole) return;
+
+        // Verify this device actually owns the seat it expects
+        if (activePlayerRole === 1 && data.hostUid !== currentUid) {
+          detachRoomListener();
+          clearSession();
+          showScreen("lobby");
+          showMessage("Room session expired. Start a new room to continue.", "info");
+          return;
+        }
+        if (activePlayerRole === 2 && data.guestUid !== currentUid) {
+          detachRoomListener();
+          clearSession();
+          showScreen("lobby");
+          showMessage("Room session expired. Join or host a new room.", "info");
+          return;
+        }
+
+        const boardStr = normalizeBoard(data.board);
+        if (hasFloatingDisc(boardStr)) {
+          showMessage("Invalid board state received. Start a new room if this persists.", "error");
+          return;
+        }
+
+        latestRoomData = data;
+
+        // Still waiting for Player 2
+        if (!data.guestJoined) {
+          if (activePlayerRole === 1) {
+            hostRoomCodeEl.textContent = formatRoomCode(activeRoomCode);
+            hostWaitingNote.textContent = "Waiting for Player 2 (Yellow) to join...";
+            if (activeScreen !== "host") {
+              renderQrCode(activeRoomCode);
+              showScreen("host");
+            }
+          }
+          return;
+        }
+
+        // Both devices joined -> show Connect 4 screen
+        const enteringGame = activeScreen !== "game";
+        if (enteringGame) {
+          clearMessage();
+          showScreen("game");
+        }
+
+        const currentTurn = Number(data.turn) === 2 ? 2 : 1;
+        const winner = [0, 1, 2, 3].includes(Number(data.winner)) ? Number(data.winner) : 0;
+        const moveCount = Number.isInteger(Number(data.moveCount)) ? Number(data.moveCount) : 0;
+        const rawLastMove = Number(data.lastMove);
+        const lastMove = Number.isInteger(rawLastMove) && rawLastMove >= 0 && rawLastMove < ROWS * COLS ? rawLastMove : -1;
+        const winCells = new Set(parseWinCells(data.winCells));
+        const scores = data.scores || { p1: 0, p2: 0 };
+
+        const isMyTurn = winner === 0 && currentTurn === activePlayerRole;
+        const isNewMove = lastRenderedMoveCount !== -1 && moveCount > lastRenderedMoveCount;
+        const isNewGameOver = winner !== 0 && lastRenderedWinner === 0 && lastRenderedMoveCount !== -1;
+
+        metaRoom.textContent = "Room: " + formatRoomCode(activeRoomCode);
+        metaRole.textContent =
+          activePlayerRole === 1 ? "You: Red (Player 1)" : "You: Yellow (Player 2)";
+        scoreP1El.textContent = String(safeScore(scores.p1));
+        scoreP2El.textContent = String(safeScore(scores.p2));
+
+        // Turn / Result Banner
+        turnBanner.classList.remove("active-p1", "active-p2", "win-state");
+        turnDiscBadge.classList.remove("p1", "p2", "draw");
+
+        if (winner === 0) {
+          btnPlayAgain.hidden = true;
+          if (isMyTurn) {
+            turnBanner.classList.add(activePlayerRole === 1 ? "active-p1" : "active-p2");
+            turnDiscBadge.classList.add(activePlayerRole === 1 ? "p1" : "p2");
+            turnBannerMain.textContent =
+              activePlayerRole === 1 ? "YOUR TURN (RED)" : "YOUR TURN (YELLOW)";
+            turnBannerSub.textContent = "Tap a column 1\u20137 to drop your disc";
+          } else {
+            turnDiscBadge.classList.add(currentTurn === 1 ? "p1" : "p2");
+            turnBannerMain.textContent = "WAIT FOR PARTNER";
+            turnBannerSub.textContent =
+              currentTurn === 1 ? "Red (Player 1) is choosing a column..." : "Yellow (Player 2) is choosing a column...";
+          }
+        } else if (winner === 3) {
+          btnPlayAgain.hidden = false;
+          turnDiscBadge.classList.add("draw");
+          turnBannerMain.textContent = "DRAW GAME!";
+          turnBannerSub.textContent = "The board is full \u2014 start a rematch anytime";
+        } else {
+          btnPlayAgain.hidden = false;
+          const didIWin = winner === activePlayerRole;
+          turnDiscBadge.classList.add(winner === 1 ? "p1" : "p2");
+          if (didIWin) {
+            turnBanner.classList.add("win-state");
+            turnBannerMain.textContent = "YOU WIN!";
+            turnBannerSub.textContent =
+              (winner === 1 ? "Red" : "Yellow") + " connected 4 in a row!";
+          } else {
+            turnBannerMain.textContent =
+              (winner === 1 ? "RED WINS!" : "YELLOW WINS!");
+            turnBannerSub.textContent = "Partner connected 4 \u2014 ready for a rematch?";
+          }
+        }
+
+        boardEl.classList.toggle("my-turn", isMyTurn);
+
+        for (let c = 0; c < COLS; c++) {
+          const btn = colButtons[c];
+          const hasSpace = getLowestEmptyRow(boardStr, c) !== -1;
+          const canDrop = isMyTurn && hasSpace && !isDropping;
+
+          btn.disabled = !canDrop;
+          btn.classList.toggle("can-drop-p1", canDrop && activePlayerRole === 1);
+          btn.classList.toggle("can-drop-p2", canDrop && activePlayerRole === 2);
+          btn.setAttribute(
+            "aria-label",
+            hasSpace
+              ? "Drop disc in column " + (c + 1)
+              : "Column " + (c + 1) + " is full"
+          );
+        }
+
+        const cellPx = parseFloat(getComputedStyle(boardUnit).getPropertyValue("--cell")) || 64;
+        const gapPx = parseFloat(getComputedStyle(boardUnit).getPropertyValue("--gap")) || 8;
+
+        for (let idx = 0; idx < ROWS * COLS; idx++) {
+          const cell = cellEls[idx];
+          const val = boardStr[idx];
+          const col = idx % COLS;
+          const row = Math.floor(idx / COLS);
+          const colHasSpace = getLowestEmptyRow(boardStr, col) !== -1;
+
+          cell.classList.toggle("col-open", isMyTurn && colHasSpace);
+          cell.classList.toggle("last-move", idx === lastMove && val !== "0");
+          cell.classList.toggle("win-cell", winCells.has(idx));
+
+          const existingDisc = cell.firstElementChild;
+          if (val === "0") {
+            if (existingDisc) cell.replaceChildren();
+          } else {
+            const neededClass = val === "1" ? "p1" : "p2";
+            if (!existingDisc || !existingDisc.classList.contains(neededClass)) {
+              const disc = document.createElement("div");
+              disc.className = "disc " + neededClass;
+
+              if (isNewMove && idx === lastMove) {
+                const startY = -((row + 1.35) * (cellPx + gapPx));
+                const durMs = Math.round(170 + row * 38);
+                disc.style.setProperty("--drop-start", startY + "px");
+                disc.style.setProperty("--drop-dur", durMs + "ms");
+                disc.classList.add("dropping");
+              }
+
+              cell.replaceChildren(disc);
+            }
+          }
+        }
+
+        renderPreview();
+
+        if (isNewMove && lastMove !== -1) {
+          const moverWasMe = Number(boardStr[lastMove]) === activePlayerRole;
+          playDropSound(moverWasMe);
+        }
+
+        if (isNewGameOver) {
+          if (winner === 3) {
+            playDrawSound();
+          } else {
+            playWinSound(winner === activePlayerRole);
+          }
+          requestAnimationFrame(() => btnPlayAgain.focus({ preventScroll: true }));
+        } else if (isMyTurn && (isNewMove || (lastRenderedWinner !== 0 && winner === 0))) {
+          requestAnimationFrame(() => {
+            if (!colButtons.includes(document.activeElement) || document.activeElement.disabled) {
+              focusFirstAvailableColumn();
+            }
+          });
+        }
+
+        lastRenderedMoveCount = moveCount;
+        lastRenderedWinner = winner;
+      }
+
+      /* ==================== DROP DISC ==================== */
+      async function attemptDrop(col) {
+        if (!currentRoomRef || !activePlayerRole || !latestRoomData || isDropping) return;
+        if (!Number.isInteger(col) || col < 0 || col >= COLS) return;
+        if ((Number(latestRoomData.winner) || 0) !== 0) return;
+        if (Number(latestRoomData.turn) !== activePlayerRole) return;
+
+        const boardStr = normalizeBoard(latestRoomData.board);
+        if (getLowestEmptyRow(boardStr, col) === -1) return;
+
+        isDropping = true;
+        colButtons.forEach((b) => (b.disabled = true));
+
+        try {
+          await currentRoomRef.transaction((current) => {
+            if (!current) return current;
+            if ((Number(current.winner) || 0) !== 0) return;
+            if (Number(current.turn) !== activePlayerRole) return;
+
+            const curBoard = normalizeBoard(current.board);
+            const targetRow = getLowestEmptyRow(curBoard, col);
+            if (targetRow === -1) return;
+
+            const moveIdx = targetRow * COLS + col;
+            const nextBoard =
+              curBoard.slice(0, moveIdx) +
+              String(activePlayerRole) +
+              curBoard.slice(moveIdx + 1);
+
+            const winCells = findWinningCells(nextBoard, activePlayerRole);
+            const scores = {
+              p1: safeScore(current.scores && current.scores.p1),
+              p2: safeScore(current.scores && current.scores.p2)
+            };
+
+            current.board = nextBoard;
+            current.lastMove = moveIdx;
+            current.moveCount = (Number(current.moveCount) || 0) + 1;
+            current.lastUpdated = firebase.database.ServerValue.TIMESTAMP;
+
+            if (winCells.length >= 4) {
+              current.winner = activePlayerRole;
+              current.winCells = winCells.join(",");
+              if (activePlayerRole === 1) scores.p1 += 1;
+              else scores.p2 += 1;
+              current.scores = scores;
+            } else if (!nextBoard.includes("0")) {
+              current.winner = 3; // Draw
+              current.winCells = "";
+              current.scores = scores;
+            } else {
+              current.winner = 0;
+              current.winCells = "";
+              current.turn = activePlayerRole === 1 ? 2 : 1;
+              current.scores = scores;
+            }
+
+            return current;
+          });
+        } catch (err) {
+          showMessage("Could not drop disc. Please try again.", "error");
+        } finally {
+          isDropping = false;
+          if (latestRoomData) handleRoomUpdate(latestRoomData);
+        }
+      }
+
+      /* ==================== PLAY AGAIN (REMATCH) ==================== */
+      btnPlayAgain.addEventListener("click", async () => {
+        if (!currentRoomRef || !latestRoomData || isBusy) return;
+        if ((Number(latestRoomData.winner) || 0) === 0) return;
+
+        isBusy = true;
+        btnPlayAgain.disabled = true;
+
+        try {
+          await currentRoomRef.transaction((current) => {
+            if (!current) return current;
+            if ((Number(current.winner) || 0) === 0) return;
+
+            const prevStarter = Number(current.startingPlayer) === 2 ? 2 : 1;
+            const nextStarter = prevStarter === 1 ? 2 : 1;
+
+            current.board = EMPTY_BOARD;
+            current.turn = nextStarter;
+            current.startingPlayer = nextStarter;
+            current.winner = 0;
+            current.winCells = "";
+            current.lastMove = -1;
+            current.moveCount = 0;
+            current.lastUpdated = firebase.database.ServerValue.TIMESTAMP;
+            return current;
+          });
+        } catch (err) {
+          showMessage("Could not start rematch. Please try again.", "error");
+        } finally {
+          isBusy = false;
+          btnPlayAgain.disabled = false;
+        }
+      });
+
+      /* ==================== KEYBOARD / SWITCH NAVIGATION IN GAME ==================== */
+      document.addEventListener("keydown", (e) => {
+        if (activeScreen !== "game") return;
+
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+          const enabledCols = colButtons.filter((b) => !b.disabled);
+          if (!enabledCols.length) return;
+          e.preventDefault();
+
+          const curIdx = enabledCols.indexOf(document.activeElement);
+          if (curIdx === -1) {
+            enabledCols[0].focus();
+          } else {
+            const delta = e.key === "ArrowRight" ? 1 : -1;
+            const next = enabledCols[(curIdx + delta + enabledCols.length) % enabledCols.length];
+            next.focus();
+          }
+          return;
+        }
+
+        if (e.key >= "1" && e.key <= "7") {
+          const colIdx = Number(e.key) - 1;
+          if (!colButtons[colIdx].disabled) {
+            e.preventDefault();
+            attemptDrop(colIdx);
+          }
+        }
+      });
+
+      /* ==================== HOST FLOW ==================== */
+      async function createHostRoom() {
+        if (!firebaseReady || !currentUid || isBusy) return;
+        isBusy = true;
+        clearMessage();
+        btnHost.disabled = true;
+
+        try {
+          let chosenCode = null;
+
+          for (let attempt = 0; attempt < 10; attempt++) {
+            const candidate = generateRoomCode();
+            try {
+              await db.ref("rooms/" + candidate).set({
+                createdAt: firebase.database.ServerValue.TIMESTAMP,
+                lastUpdated: firebase.database.ServerValue.TIMESTAMP,
+                hostUid: currentUid,
+                guestUid: "",
+                hostJoined: true,
+                guestJoined: false,
+                board: EMPTY_BOARD,
+                turn: 1,
+                startingPlayer: 1,
+                winner: 0,
+                winCells: "",
+                lastMove: -1,
+                moveCount: 0,
+                scores: { p1: 0, p2: 0 }
+              });
+              chosenCode = candidate;
+              break;
+            } catch (writeErr) {
+              if (writeErr && writeErr.code === "PERMISSION_DENIED") {
+                continue; // Active room exists on this code; try another
+              }
+              throw writeErr;
+            }
+          }
+
+          if (!chosenCode) {
+            showMessage("Could not create a room. Check your Firebase rules and Anonymous Auth settings.", "error");
+            return;
+          }
+
+          hostRoomCodeEl.textContent = formatRoomCode(chosenCode);
+          renderQrCode(chosenCode);
+          showScreen("host");
+          subscribeToRoom(chosenCode, 1);
+        } catch (err) {
+          showMessage("Could not create room. Check your connection and try again.", "error");
+        } finally {
+          btnHost.disabled = false;
+          isBusy = false;
+        }
+      }
+
+      btnHost.addEventListener("click", createHostRoom);
+
+      btnHostCancel.addEventListener("click", async () => {
+        const roomToRemove = activeRoomCode;
+        detachRoomListener();
+        clearSession();
+        showScreen("lobby");
+        clearMessage();
+        if (db && roomToRemove) {
+          try {
+            await db.ref("rooms/" + roomToRemove).remove();
+          } catch (_) {}
+        }
+      });
+
+      /* ==================== JOIN FLOW & KEYPAD ==================== */
+      function updateKeypadDisplay() {
+        digitSlots.forEach((slot, idx) => {
+          const char = enteredCode[idx] || "";
+          slot.textContent = char || "\u2013";
+          slot.classList.toggle("filled", Boolean(char));
+        });
+        keyJoin.disabled = enteredCode.length !== CODE_LENGTH;
+        keyDelete.disabled = enteredCode.length === 0;
+      }
+
+      function resetKeypad() {
+        enteredCode = "";
+        updateKeypadDisplay();
+      }
+
+      btnJoin.addEventListener("click", () => {
+        clearMessage();
+        resetKeypad();
+        showScreen("join");
+      });
+
+      btnJoinBack.addEventListener("click", () => {
+        clearMessage();
+        resetKeypad();
+        showScreen("lobby");
+      });
+
+      keypad.addEventListener("click", (e) => {
+        const btn = e.target.closest("button");
+        if (!btn || btn.disabled) return;
+
+        if (btn.dataset.digit !== undefined) {
+          if (enteredCode.length < CODE_LENGTH) {
+            enteredCode += btn.dataset.digit;
+            updateKeypadDisplay();
+          }
+        } else if (btn.id === "key-delete") {
+          enteredCode = enteredCode.slice(0, -1);
+          updateKeypadDisplay();
+        } else if (btn.id === "key-join") {
+          joinRoomByCode(enteredCode);
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (activeScreen !== "join") return;
+        if (e.key >= "0" && e.key <= "9") {
+          e.preventDefault();
+          if (enteredCode.length < CODE_LENGTH) {
+            enteredCode += e.key;
+            updateKeypadDisplay();
+          }
+        } else if (e.key === "Backspace") {
+          e.preventDefault();
+          enteredCode = enteredCode.slice(0, -1);
+          updateKeypadDisplay();
+        } else if (e.key === "Enter" && document.activeElement.tagName !== "BUTTON") {
+          if (enteredCode.length === CODE_LENGTH) {
+            e.preventDefault();
+            joinRoomByCode(enteredCode);
+          }
+        }
+      });
+
+      async function joinRoomByCode(code, isAutoFromQr = false) {
+        if (!firebaseReady || !currentUid || isBusy) return;
+
+        if (Date.now() < joinCooldownUntil) {
+          showMessage("Please wait a moment before trying another code.", "info");
+          return;
+        }
+
+        const cleanCode = String(code || "").replace(/\D/g, "");
+        if (!CODE_REGEX.test(cleanCode)) {
+          showMessage("Please enter a " + CODE_LENGTH + "-digit room code.", "error");
+          return;
+        }
+
+        isBusy = true;
+        clearMessage();
+        keyJoin.disabled = true;
+
+        try {
+          const roomRef = db.ref("rooms/" + cleanCode);
+
+          try {
+            // Atomic server-validated seat claim (no pre-read needed)
+            await roomRef.update({
+              guestUid: currentUid,
+              guestJoined: true,
+              lastUpdated: firebase.database.ServerValue.TIMESTAMP
+            });
+            failedJoinAttempts = 0;
+            stripRoomFromUrl();
+            subscribeToRoom(cleanCode, 2);
+            return;
+          } catch (updateErr) {
+            // Check if this device is already seated in that room (rejoin case)
+            if (updateErr && updateErr.code === "PERMISSION_DENIED") {
+              try {
+                const snap = await roomRef.once("value");
+                if (snap.exists()) {
+                  const existing = snap.val();
+                  if (existing.guestUid === currentUid) {
+                    failedJoinAttempts = 0;
+                    stripRoomFromUrl();
+                    subscribeToRoom(cleanCode, 2);
+                    return;
+                  }
+                  if (existing.hostUid === currentUid) {
+                    showMessage("This device is already hosting room " + formatRoomCode(cleanCode) + ".", "info");
+                    stripRoomFromUrl();
+                    subscribeToRoom(cleanCode, 1);
+                    return;
+                  }
+                }
+              } catch (_) {}
+
+              failedJoinAttempts += 1;
+              if (failedJoinAttempts >= 5) {
+                joinCooldownUntil = Date.now() + 3000;
+                failedJoinAttempts = 0;
+              }
+              showMessage(
+                "Could not join room " + formatRoomCode(cleanCode) + ". Check the code or ask your partner to host a new game.",
+                "error"
+              );
+              if (isAutoFromQr) {
+                stripRoomFromUrl();
+                showScreen("join");
+              }
+              return;
+            }
+            throw updateErr;
+          }
+        } catch (err) {
+          showMessage("Could not join room. Check your connection and try again.", "error");
+        } finally {
+          isBusy = false;
+          updateKeypadDisplay();
+        }
+      }
+
+      /* ==================== SAFE TWO-TAP LEAVE ROOM ==================== */
+      function resetLeaveButton() {
+        if (leaveConfirmTimer) {
+          clearTimeout(leaveConfirmTimer);
+          leaveConfirmTimer = null;
+        }
+        leaveBtn.dataset.confirm = "false";
+        leaveBtn.textContent = "Leave Room";
+      }
+
+      leaveBtn.addEventListener("click", () => {
+        if (leaveBtn.dataset.confirm !== "true") {
+          leaveBtn.dataset.confirm = "true";
+          leaveBtn.textContent = "Confirm Leave?";
+          leaveConfirmTimer = setTimeout(resetLeaveButton, 4000);
+          return;
+        }
+        resetLeaveButton();
+        detachRoomListener();
+        clearSession();
+        clearMessage();
+        showScreen("lobby");
+      });
+
+      /* ==================== BOOT ==================== */
+      async function boot() {
+        buildDigitSlots();
+        buildBoardDOM();
+        updateKeypadDisplay();
+
+        const ready = await initFirebase();
+        if (!ready) return;
+
+        const urlRoom = readRoomCodeFromUrl();
+
+        let savedRoom = null;
+        let savedRole = null;
+        try {
+          savedRoom = sessionStorage.getItem("roomCode");
+          savedRole = sessionStorage.getItem("playerRole");
+        } catch (_) {}
+
+        if (urlRoom) {
+          if (savedRoom === urlRoom && (savedRole === "1" || savedRole === "2")) {
+            stripRoomFromUrl();
+            await attemptAutoRejoin(savedRoom, Number(savedRole));
+          } else {
+            await joinRoomByCode(urlRoom, true);
+          }
+          return;
+        }
+
+        if (savedRoom && CODE_REGEX.test(savedRoom) && (savedRole === "1" || savedRole === "2")) {
+          await attemptAutoRejoin(savedRoom, Number(savedRole));
+          return;
+        }
+
+        showScreen("lobby");
+      }
+
+      async function attemptAutoRejoin(roomCode, playerRole) {
+        try {
+          const snap = await db.ref("rooms/" + roomCode).once("value");
+          if (!snap.exists()) {
+            clearSession();
+            showScreen("lobby");
+            showMessage("Previous room " + formatRoomCode(roomCode) + " has ended.", "info");
+            return;
+          }
+          const data = snap.val();
+          const isValidSeat =
+            (playerRole === 1 && data.hostUid === currentUid) ||
+            (playerRole === 2 && data.guestUid === currentUid);
+
+          if (!isValidSeat) {
+            clearSession();
+            showScreen("lobby");
+            return;
+          }
+          subscribeToRoom(roomCode, playerRole);
+        } catch (err) {
+          clearSession();
+          showScreen("lobby");
+          showMessage("Previous room " + formatRoomCode(roomCode) + " has ended.", "info");
+        }
+      }
+
+      boot();
+    })();
+  </script>
+</body>
+</html>
